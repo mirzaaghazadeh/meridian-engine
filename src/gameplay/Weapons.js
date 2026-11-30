@@ -126,6 +126,7 @@ export class PlayerWeapons {
         a.mag += take; a.reserve -= take;
       }
     }
+    if (!input.enabled) { this.aiming = false; return; }
     // 1 = fists, 2 = pistol, 3 = SMG, 4 = rifle, 5 = shotgun
     for (let k = 0; k < WEAPONS.length; k++) if (input.hit('Digit' + (k + 1))) this.select(k);
     if (input.wheel) this.select((this.current + Math.sign(input.wheel) + WEAPONS.length) % WEAPONS.length);

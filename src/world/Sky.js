@@ -220,7 +220,7 @@ export class TimeOfDay {
     this.sun.intensity = useSun ? sunI : moonI;
     const ly = Math.max(dir.y, 0.06);
     // snap the shadow frustum to texels to stop shadow edges crawling as you move
-    const texel = 220 / 4096;
+    const texel = 220 / this.sun.shadow.mapSize.x;
     const fx = Math.round(focus.x / texel) * texel, fz = Math.round(focus.z / texel) * texel;
     this.sun.target.position.set(fx, 0, fz);
     this.sun.position.set(fx + dir.x * 400, ly * 400, fz + dir.z * 400);

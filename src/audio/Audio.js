@@ -3,6 +3,12 @@ export class AudioSys {
   constructor() {
     this.ctx = null;
     this.lastImpact = 0;
+    this.volume = 0.6;
+  }
+
+  setVolume(v) {
+    this.volume = v;
+    if (this.master) this.master.gain.value = v;
   }
 
   init() {
@@ -11,7 +17,7 @@ export class AudioSys {
     if (!AC) return;
     const ctx = (this.ctx = new AC());
     this.master = ctx.createGain();
-    this.master.gain.value = 0.55;
+    this.master.gain.value = this.volume;
     this.master.connect(ctx.destination);
 
     this.filter = ctx.createBiquadFilter();

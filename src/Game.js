@@ -104,9 +104,31 @@ export class Game {
     return v;
   }
 
+  /** Fresh start: default money and gear, back at the spawn point. */
+  newGame() {
+    this.money = 250;
+    this.missions.passed = 0;
+    this.combat.kills = 0;
+    this.playTime = 0;
+    WEAPONS.forEach((w, k) => Object.assign(this.weapons.ammo[k], { mag: w.mag || 0, reserve: w.reserve || 0 }));
+    this.weapons.select(0);
+    if (this.player.vehicle) this.exitVehicle(true);
+    this.player.respawn(SPAWN.x, SPAWN.z, SPAWN.yaw);
+    this.player.armor = 0;
+    this.police.clear();
+    this.missions.active?.cleanup();
+    this.missions.active = null;
+    this.rig.yaw = SPAWN.yaw;
+    this.save();
+  }
+
   preStep() {
     const inp = this.input, p = this.player;
-    if (p.dead) { this.prompt = ''; return; }
+    if (p.dead || !inp.enabled) {
+      this.prompt = '';
+      if (p.vehicle) Object.assign(p.vehicle.controls, { throttle: 0, brake: 0, steer: 0 });
+      return;
+    }
     const near = p.vehicle ? null : this.traffic.nearest(p.pos, 3.6);
     const spot = p.vehicle || near ? null : this.parked.nearest(p.pos.x, p.pos.z, 3.4);
     if (inp.hit('KeyF')) {

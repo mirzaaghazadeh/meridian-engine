@@ -42,18 +42,17 @@
       <div><kbd>Space</kbd> jump / handbrake &nbsp; <kbd>F</kbd> get in / out</div>
       <div><kbd>Mouse</kbd> look &nbsp; <kbd>Right-click</kbd> aim &nbsp; <kbd>Left-click</kbd> shoot / punch</div>
       <div><kbd>1</kbd>–<kbd>5</kbd> / wheel: fists, pistol, SMG, rifle, shotgun &nbsp; <kbd>R</kbd> reload</div>
-      <div><kbd>T</kbd> fast-forward time &nbsp; <kbd>Y</kbd> weather &nbsp; <kbd>I</kbd> stats &nbsp; <kbd>H</kbd> hide help</div>
+      <div><kbd>Q</kbd> radio &nbsp; <kbd>T</kbd> fast-forward time &nbsp; <kbd>Y</kbd> weather &nbsp; <kbd>P</kbd> pause &nbsp; <kbd>H</kbd> hide this</div>
     </div>
   </div>
-  <div id="start">
-    <div class="card">
-      <h1>MERIDIAN</h1>
-      <p>open-world engine</p>
-      <button id="play">Click to play</button>
-      <p class="sub">streaming city · day/night · weather · traffic · crowds · vehicles · combat</p>
+  <div id="menu" style="display:none">
+    <div class="panel">
+      <h1 id="mtitle">MERIDIAN</h1>
+      <p id="msub"></p>
+      <div id="mbody"></div>
     </div>
   </div>
-  <div id="loading">Generating city…</div>
+  <div id="loading"><div><div id="ltitle">MERIDIAN</div><div id="lstatus">Generating city…</div><div id="ltip"></div></div></div>
   <script type="module" src="src/main.js"></script>
 </body>
 </html>

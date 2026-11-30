@@ -1,79 +1,88 @@
-# Meridian: open-world engine prototype
+# Meridian
 
-An original, browser-based open-world engine built on three.js. It applies the core ideas behind big
-open-world engines like RAGE (world streaming, a living city, day/night, weather, vehicles and crowds)
-at prototype scale, with a realistic look as the target.
+An original open-world action game and engine that runs in the browser (three.js). It has a streaming
+procedural city with a realistic look, day/night and weather, traffic and crowds, drivable and stealable
+vehicles, guns and explosions, a wanted system with police, missions, money, pickups and a car radio.
 
 ## Run it
 
 Double-click **`start.command`**, or run `python3 serve.py` and open <http://localhost:8123>.
-Browsers block ES modules on `file://`, so a local server is required. You need an internet connection
-the first time, because three.js and the character models come from the jsDelivr CDN.
+A local server is required because browsers block ES modules on `file://`. You need an internet
+connection the first time, because three.js and the two placeholder character models load from the
+jsDelivr CDN.
 
 | Key | Action |
 |---|---|
-| W A S D / arrows | walk / drive |
-| Shift | sprint |
+| W A S D | walk / drive |
+| Mouse | look (click to capture) |
+| Shift | sprint (stamina) |
 | Space | jump / handbrake |
-| F | get in / out of a vehicle (works on any car, including traffic) |
-| Mouse | orbit camera (click to capture, Esc to release) |
+| F | get in / out of a vehicle; any car, parked or driven |
+| Right mouse | aim |
+| Left mouse | shoot / punch |
+| 1–5, wheel | fists, pistol, SMG, assault rifle, pump shotgun |
+| R | reload |
+| Q | radio station (in a car) |
 | T (hold) | fast-forward time |
 | Y | cycle weather: clear → cloudy → rain → fog |
-| B / O | toggle bloom / ambient occlusion |
+| P / Esc | pause menu (settings, controls, stats) |
 | I | engine stats overlay |
-| H | hide help |
+| B / O | toggle bloom / ambient occlusion |
 
-In the browser console, `window.meridian` gives you the live engine (scene, game, time of day, weather...).
+In the browser console, `window.meridian` gives you the live engine.
 
-## Architecture
+## What's in it
+
+**Game**
+- Title screen over a live flyover of the city; pause menu with settings (graphics presets, mouse
+  sensitivity, invert Y, volume), controls and stats. Progress autosaves to the browser.
+- Missions from contacts around the city: Hot Wheels (deliver a car intact), Fare Game (taxi with tips),
+  Loose Ends (hunt a fleeing target), Insurance Job (destroy a moving car), Street Race (checkpoints).
+- Wanted level 1–5. Witnessed crimes raise heat. Police cars route along the roads to you and ram you.
+  Armed officers get out and fight. Get BUSTED at low levels, or break line of sight to lose them.
+- Guns with aim IK, recoil, spread and reloads; melee; vehicles that smoke, burn and explode with
+  chain reactions; pedestrians that panic, flee and drop cash.
+- Health, armour, ammo and cash pickups. Named districts. Hospital bills and bail.
+- Car radio with three generated music stations (synthwave, techno, lo-fi).
+
+**Engine**
+- Deterministic procedural city with streamed chunks, three LOD rings (detail / dressing / far),
+  per-frame build budgets and instance pools.
+- Parked cars are instanced "dummies" that become simulated vehicles the moment they matter.
+- Physical sky, clouds, sun/moon, image-based lighting re-captured from the sky, fog matched to the
+  measured horizon colour, eye adaptation.
+- Facade shader with "interior mapping" (fake rooms behind every window), weathering and neon shop signs.
+- Kinematic traffic AI on a lane graph with signals and perception; rigid-body takeover on impact.
+- Rigged motion-capture characters with locomotion retargeted between skeletons at load time.
+- GPU particles, decals, tracers, GTAO, bloom, filmic grade. Adaptive quality.
+
+## Code map
 
 ```
-src/
-  main.js              boot, frame loop, adaptive quality
-  Game.js              gameplay layer: player, vehicles, peds, camera, interactions
-  core/                Engine (scheduler, sub-stepping, profiler), Input, CameraRig, math
-  world/
-    CityGen.js         deterministic procedural city: every cell is a pure function of (i, j)
-    Streamer.js        chunk streaming, LOD, budgets, shared instance pools
-    Materials.js       procedural PBR textures + facade shader with interior mapping
-    Sky.js             physical sky, clouds, sun/moon, IBL capture, fog, eye adaptation
-    Weather.js         blended weather states, rain, wet surfaces
-    Ground.js          road surface (markings, wear, puddles)
-    Signals.js         traffic-light timing shared by cars, peds and light meshes
-  physics/Collision.js grid-accelerated circle-vs-world collision
-  entities/            Vehicle (procedural cars + physics), Characters (rigged + retargeting), Player
-  ai/                  Traffic (lane graph, signals, perception), Pedestrians (sidewalks, crossings)
-  render/PostFX.js     GTAO, bloom, filmic tone mapping, colour grade, vignette, grain
-  ui/HUD.js            clock, speedo, rotating minimap, stats
-  audio/Audio.js       synthesised engine (with gears), rain, impacts, city rumble
+src/main.js            boot, game states (title/play/paused), settings, frame loop
+src/Game.js            gameplay hub: player, vehicles, peds, combat, police, missions, pickups
+src/core/              engine scheduler, input, camera rig, math
+src/world/             city generation, streaming, materials/shaders, sky, weather, props, parked cars
+src/entities/          vehicles, characters (+ retargeting), player
+src/ai/                traffic, pedestrians
+src/gameplay/          weapons, combat, police/wanted, missions, pickups, markers, places, save
+src/physics/           collision, raycasting
+src/render/            post-processing, particles/decals
+src/ui/                HUD, menus
+src/audio/             synthesised SFX, radio
 ```
-
-**Engine techniques:**
-- **Streaming and LOD.** The world loads in 100 m chunks around the player within a per-frame build budget, nearest first, with hysteresis on unload. Near chunks get props, signals and shadow casting. Far chunks get only buildings. Distant cars drop their wheels and trim, and distant pedestrians update their skeletons less often.
-- **Deterministic generation.** Rendering, physics, AI and the minimap all query the same cell data, and none of it is saved.
-- **Facade shader.** Windows, frames, sills, weathering and shop fronts are procedural. "Interior mapping" ray-marches a fake room behind each window, so offices and shops have depth and light up at night.
-- **Lighting.** A Preetham sky with a cloud layer, sun and moon. The sky is captured into a prefiltered environment map every few seconds for reflections. The horizon colour is read back from the GPU so fog matches the sky exactly. Exposure adapts to sky brightness.
-- **Characters.** Rigged, motion-captured characters. Locomotion is transferred from one skeleton to another at load time (world-space deltas measured from each rig's T-pose), and idle, walk and run blend by speed with foot phase kept in sync.
-- **Traffic.** Cars follow a kinematic lane graph with Bezier turns, obey signals, keep a safe gap from anything ahead and get impatient when blocked. When hit hard, they hand over to rigid-body physics.
-- **Adaptive quality.** If the frame rate drops, AO is turned off first, then the render resolution is lowered.
 
 ## Asset licensing (important)
 
-The two characters (`Soldier.glb`, `Michelle.glb`) are loaded from the three.js examples repository and are
-Mixamo-derived. They're fine for learning and prototyping. Replace them with characters you own or have
-licensed before shipping anything. Everything else (city, cars, textures, sounds) is generated in code.
+The two characters (`Soldier.glb`, `Michelle.glb`) are Mixamo-derived models from the three.js
+examples repository. They're fine for learning and prototyping. Replace them with characters you own or
+have licensed before shipping. Everything else (city, cars, guns, textures, ads, music, sounds) is
+generated in code, and the brand names on billboards are made up.
 
-## Where this goes next
+## Next steps
 
-Rough order of impact on realism and "game-ness":
-1. **Real art assets.** Licensed or scanned materials and building kits, varied character models, real car models.
-   This is the single biggest jump in realism.
-2. **Ragdolls and proper physics.** Integrate Rapier (WASM) for ragdolls, vehicle suspension and debris.
-3. **Navigation meshes** so pedestrians can use parks and plazas, plus richer AI (reactions, panic, police).
-4. **Missions/scripting layer.** Triggers, objectives, cutscenes, save system.
-5. **Rendering.** Cascaded shadow maps, screen-space reflections on wet roads, volumetric light, LOD impostors
-   for the skyline, a GPU-driven renderer (WebGPU).
-6. **Audio.** Recorded engine and ambience samples, 3D positional audio, radio.
-
-For a commercial game at GTA scale, the practical path is Unreal Engine 5 (World Partition, Nanite, Lumen,
-Chaos Vehicles, Mass AI). The systems in this repo map one-to-one onto those, so the design carries over.
+1. Real art: licensed or scanned building kits and materials, varied characters, car models.
+2. Physics middleware (Rapier) for ragdolls, suspension, debris.
+3. Navigation meshes so pedestrians and police use parks, plazas and alleys.
+4. Story missions with cutscenes and dialogue, plus more side activities.
+5. Rendering: cascaded shadows, screen-space reflections on wet roads, WebGPU renderer.
