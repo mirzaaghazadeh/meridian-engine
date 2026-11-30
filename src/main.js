@@ -14,6 +14,7 @@ import { PostFX } from './render/PostFX.js';
 import { HUD } from './ui/HUD.js';
 import { AudioSys } from './audio/Audio.js';
 import { Game } from './Game.js';
+import { districtAt } from './gameplay/Places.js';
 
 const loadingEl = document.getElementById('loading');
 const status = (t) => (loadingEl.textContent = t);
@@ -55,6 +56,9 @@ await new Promise(requestAnimationFrame);
 const game = new Game({ scene, camera, input, audio, characters, streamer });
 streamer.update(game.focus.x, game.focus.z, true);
 game.populate();
+game.hourRef = () => tod.hour;
+if (typeof game.savedHour === 'number') tod.hour = game.savedHour;
+let lastDistrict = null, saveTimer = 60;
 loadingEl.remove();
 // handle for poking at the engine from the browser console
 window.meridian = { THREE, scene, camera, renderer, engine, game, tod, weather, streamer, fx, characters, input, hud };
@@ -119,6 +123,12 @@ engine.run((dt) => {
   if (engine.frame > 120) adaptQuality(dt);
 
   const P = game.player, W = game.weapons;
+  const district = districtAt(f.x, f.z);
+  if (district.id !== lastDistrict) {
+    if (lastDistrict !== null || start.style.display === 'none') hud.showArea(district.name, district.kind);
+    lastDistrict = district.id;
+  }
+  if ((saveTimer -= dt) <= 0) { saveTimer = 60; game.save(); }
   hud.update(dt, {
     clock: tod.clock,
     weather: weather.name,

@@ -49,6 +49,12 @@ export class Combat {
   damagePlayer(dmg) {
     const p = this.game.player;
     if (p.dead || p.invulnerable > 0) return;
+    // armour soaks up most of the damage until it runs out
+    if (p.armor > 0) {
+      const soak = Math.min(p.armor, dmg * 0.7);
+      p.armor -= soak;
+      dmg -= soak;
+    }
     p.health -= dmg;
     this.game.hurtFlash = 1;
     if (p.health <= 0) this.game.killPlayer();

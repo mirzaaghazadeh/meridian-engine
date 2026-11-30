@@ -10,6 +10,11 @@ import { Effects } from './render/Effects.js';
 import { Combat } from './gameplay/Combat.js';
 import { PlayerWeapons } from './gameplay/Weapons.js';
 import { Police } from './gameplay/Police.js';
+import { Markers } from './gameplay/Markers.js';
+import { Missions } from './gameplay/Missions.js';
+import { Pickups } from './gameplay/Pickups.js';
+import { loadSave, writeSave } from './gameplay/Save.js';
+import { WEAPONS } from './gameplay/Weapons.js';
 
 /** Gameplay layer: owns the player, vehicles, pedestrians, combat and the camera. */
 export class Game {
@@ -29,6 +34,14 @@ export class Game {
     this.weapons = new PlayerWeapons(scene, this.effects, audio);
     this.police = new Police(this, characters);
     this.wanted = this.police;
+    this.markers = new Markers(scene);
+    this.missions = new Missions(this, this.markers);
+    this.pickups = new Pickups(this);
+    this.money = 250;
+    this.big = null;
+    this.playTime = 0;
+    this.applySave(loadSave());
+    this.peds.onDeath = (ped) => { if (Math.random() < 0.45) this.pickups.drop(ped.pos.x, ped.pos.z, 10 + Math.floor(Math.random() * 8) * 10); };
     this.simTime = 0;
     this.prompt = '';
     this.toasts = [];
@@ -52,6 +65,26 @@ export class Game {
   }
 
   get focus() { return this.player.vehicle ? this.player.vehicle.pos : this.player.pos; }
+  get objective() { return this.missions.objective; }
+  get timerText() { return this.missions.timerText; }
+  get blips() { return [...this.pickups.blips, ...this.missions.blips]; }
+
+  applySave(s) {
+    if (!s) return;
+    this.money = s.money ?? this.money;
+    this.missions.passed = s.passed ?? 0;
+    this.combat.kills = s.kills ?? 0;
+    this.playTime = s.playTime ?? 0;
+    if (Array.isArray(s.ammo)) s.ammo.forEach((a, k) => { if (this.weapons.ammo[k] && a) Object.assign(this.weapons.ammo[k], a); });
+    this.savedHour = s.hour;
+  }
+
+  save(extra = {}) {
+    writeSave({
+      money: this.money, passed: this.missions.passed, kills: this.combat.kills, playTime: this.playTime,
+      ammo: this.weapons.ammo, hour: this.hourRef?.() ?? 12, ...extra,
+    });
+  }
 
   toast(text, secs = 3.5) { this.toasts.push({ text, t: secs }); }
 
@@ -154,16 +187,25 @@ export class Game {
     p.char.frozen = true;
     this.deathTimer = 5;
     this.deathText = text;
+    this.deathSub = text === 'BUSTED' ? 'The police took you in' : '';
     this.audio?.sting('fail');
   }
 
   respawn() {
     const p = this.player;
+    const busted = this.deathText === 'BUSTED';
+    // hospital bill / bail, and the police keep some of your gear
+    const fee = busted ? Math.round(this.money * 0.1) : Math.min(this.money, 200);
+    this.money -= fee;
+    if (busted) for (let k = 1; k < WEAPONS.length; k++) this.weapons.ammo[k].reserve = Math.floor(this.weapons.ammo[k].reserve / 2);
     p.respawn(SPAWN.x, SPAWN.z, SPAWN.yaw);
+    p.armor = 0;
     this.rig.yaw = SPAWN.yaw;
     this.rig.init = false;
     this.police.clear();
     this.deathText = '';
+    this.toast(busted ? `Bail: <b>$${fee}</b>. Some of your ammo was confiscated.` : `Hospital bill: <b>$${fee}</b>`, 5);
+    this.save();
     this.onRespawn?.();
   }
 
@@ -231,7 +273,11 @@ export class Game {
     this.combat.update(dt);
     this.police.update(dt);
     this.police.render(dt);
+    this.missions.update(dt);
+    this.pickups.update(dt);
+    this.markers.update(dt);
     this.effects.update(dt);
+    this.playTime += dt;
     this.hurtFlash = Math.max(0, this.hurtFlash - dt * 1.5);
     for (const t of this.toasts) t.t -= dt;
     this.toasts = this.toasts.filter((t) => t.t > 0);

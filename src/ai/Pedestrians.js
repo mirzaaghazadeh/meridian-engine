@@ -32,10 +32,10 @@ export class Pedestrians {
     this.frame = 0;
   }
 
-  makePed(x, z) {
-    const soldier = Math.random() < 0.2;
+  makePed(x, z, opts = {}) {
+    const soldier = opts.kind ? opts.kind === 'soldier' : Math.random() < 0.2;
     const char = this.characters.create(soldier ? 'soldier' : 'michelle', {
-      tint: soldier ? null : TINTS[Math.floor(Math.random() * TINTS.length)],
+      tint: soldier ? null : opts.tint || TINTS[Math.floor(Math.random() * TINTS.length)],
       scale: 0.94 + Math.random() * 0.1,
     });
     this.scene.add(char.root);
@@ -101,7 +101,8 @@ export class Pedestrians {
     for (let k = this.list.length - 1; k >= 0; k--) {
       const p = this.list[k];
       const dx = p.pos.x - center.x, dz = p.pos.z - center.z;
-      if (dx * dx + dz * dz > 190 * 190 || (p.state === 'dead' && p.timer < 0)) this.remove(k);
+      const lim = p.keep ? 600 : 190;
+      if (dx * dx + dz * dz > lim * lim || (p.state === 'dead' && p.timer < 0 && !p.keep)) this.remove(k);
     }
     if (this.list.length < this.max) this.spawn(center, 70, 160);
   }
@@ -277,7 +278,7 @@ export class Pedestrians {
       r.position.set(p.pos.x, p.pos.y + p.fall * 0.15, p.pos.z);
       r.rotation.set(-p.fall * Math.PI * 0.47, p.yaw, 0, 'YXZ');
       const dx = p.pos.x - camPos.x, dz = p.pos.z - camPos.z, d2 = dx * dx + dz * dz;
-      r.visible = d2 < 150 * 150;
+      r.visible = d2 < 150 * 150 || p.keep;
       if (!r.visible) continue;
       const skip = d2 < 35 * 35 ? 1 : d2 < 80 * 80 ? 2 : 4;
       p.char.update(dt, p.anim, skip);

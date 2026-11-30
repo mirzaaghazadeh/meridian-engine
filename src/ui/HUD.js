@@ -115,7 +115,7 @@ export class HUD {
       const rx = b.x - f.x, rz = b.z - f.z;
       let sx = (-rx * fz + rz * fx) * scale, sy = -(rx * fx + rz * fz) * scale;
       const d = Math.hypot(sx, sy), lim = R - 14;
-      if (d > lim) { sx *= lim / d; sy *= lim / d; }
+      if (d > lim) { if (b.size) continue; sx *= lim / d; sy *= lim / d; }
       g.fillStyle = b.color; g.strokeStyle = 'rgba(0,0,0,.7)'; g.lineWidth = 3;
       g.beginPath();
       if (b.shape === 'square') g.rect(R + sx - 9, R + sy - 9, 18, 18);
