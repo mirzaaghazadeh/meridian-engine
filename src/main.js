@@ -112,7 +112,7 @@ engine.run((dt) => {
   game.effects.light = lerp(1, 0.22, tod.night);
   game.effects.setScale(camera, renderer);
   fx.bloom.strength = lerp(0.12, 0.6, tod.night);
-  audio.update({ vehicle: game.player.vehicle, rain: weather.cur.rain });
+  audio.update({ vehicle: game.player.vehicle, rain: weather.cur.rain, sirenDist: game.police.level ? game.police.sirenNear : 999 });
 
   renderer.info.reset();
   engine.profile('render', () => fx.render(dt, tod.night));

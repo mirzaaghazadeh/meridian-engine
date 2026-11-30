@@ -9,6 +9,7 @@ import { PARK_OFF } from './world/CityGen.js';
 import { Effects } from './render/Effects.js';
 import { Combat } from './gameplay/Combat.js';
 import { PlayerWeapons } from './gameplay/Weapons.js';
+import { Police } from './gameplay/Police.js';
 
 /** Gameplay layer: owns the player, vehicles, pedestrians, combat and the camera. */
 export class Game {
@@ -26,6 +27,8 @@ export class Game {
     this.effects = new Effects(scene);
     this.combat = new Combat(this, this.effects, audio);
     this.weapons = new PlayerWeapons(scene, this.effects, audio);
+    this.police = new Police(this, characters);
+    this.wanted = this.police;
     this.simTime = 0;
     this.prompt = '';
     this.toasts = [];
@@ -40,7 +43,12 @@ export class Game {
       scene.add(l, l.target);
       return l;
     });
-    this.peds.onKill = () => { this.combat.kills++; this.combat.emit('kill', {}); };
+    // only the player's driving counts as a crime (police and traffic hitting people doesn't)
+    this.peds.onKill = (ped, car) => {
+      if (!car?.isPlayer) return;
+      this.combat.kills++;
+      this.combat.emit('kill', { x: ped.pos.x, z: ped.pos.z });
+    };
   }
 
   get focus() { return this.player.vehicle ? this.player.vehicle.pos : this.player.pos; }
@@ -154,6 +162,7 @@ export class Game {
     p.respawn(SPAWN.x, SPAWN.z, SPAWN.yaw);
     this.rig.yaw = SPAWN.yaw;
     this.rig.init = false;
+    this.police.clear();
     this.deathText = '';
     this.onRespawn?.();
   }
@@ -220,6 +229,8 @@ export class Game {
       }
     }
     this.combat.update(dt);
+    this.police.update(dt);
+    this.police.render(dt);
     this.effects.update(dt);
     this.hurtFlash = Math.max(0, this.hurtFlash - dt * 1.5);
     for (const t of this.toasts) t.t -= dt;

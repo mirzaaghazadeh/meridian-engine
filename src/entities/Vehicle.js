@@ -151,15 +151,16 @@ export const WHEELBASE = 2.75;
 const _n = { x: 0, z: 0 };
 
 export class Vehicle {
-  constructor(scene, x, z, heading, { type, paint, taxi = false, spotId = null } = {}) {
+  constructor(scene, x, z, heading, { type, paint, taxi = false, spotId = null, police = false } = {}) {
     this.scene = scene;
     this.typeName = type || pickType();
     if (taxi && this.typeName !== 'sedan' && this.typeName !== 'hatch') taxi = false;
     const t = (this.spec = TYPES[this.typeName]);
     const g = geometryFor(this.typeName);
     this.paint = paint ?? Math.floor(Math.random() * mats.paints.length);
-    const paintMat = taxi ? mats.taxiPaint : mats.paints[this.paint];
+    const paintMat = police ? mats.policePaint : taxi ? mats.taxiPaint : mats.paints[this.paint];
     this.spotId = spotId;
+    this.police = police;
 
     this.mesh = new THREE.Group();
     this.body = new THREE.Group();
@@ -178,6 +179,14 @@ export class Vehicle {
     this.tail = add(g.tail, mats.taillight, this.body, false);
     this.detailParts.push(this.tail);
     if (taxi) this.detailParts.push(add(g.taxiSign, mats.taxiSign, this.body, false));
+    if (police) {
+      // light bar: dark housing with a red and a blue lens that alternate
+      const roofY = Math.max(t.cabin[1][1], t.cabin[2][1]) + 0.1, rz = (t.cabin[1][0] + t.cabin[2][0]) / 2 + 0.2;
+      add(new THREE.BoxGeometry(1.2, 0.1, 0.3).translate(0, roofY + 0.02, rz), mats.trim, this.body, false);
+      this.sirenR = add(new THREE.BoxGeometry(0.5, 0.11, 0.26).translate(0.3, roofY + 0.09, rz), mats.sirenOff, this.body, false);
+      this.sirenB = add(new THREE.BoxGeometry(0.5, 0.11, 0.26).translate(-0.3, roofY + 0.09, rz), mats.sirenOff, this.body, false);
+      this.sirenOn = false;
+    }
     this.wheels = [];
     this.frontPivots = [];
     for (const [x, zz, front] of [[t.track, t.wf, true], [-t.track, t.wf, true], [t.track, t.wr, false], [-t.track, t.wr, false]]) {
@@ -324,8 +333,13 @@ export class Vehicle {
     for (const p of this.frontPivots) p.rotation.y = -this.steerAngle;
 
     if (!this.burnt) {
-      const braking = this.isPlayer && ((this.controls.brake > 0 && this.vf > 0.5) || this.controls.handbrake);
+      const braking = (this.isPlayer || this.police) && ((this.controls.brake > 0 && this.vf > 0.5) || this.controls.handbrake);
       this.tail.material = braking ? mats.brakelight : mats.taillight;
+    }
+    if (this.police) {
+      const ph = this.sirenOn && !this.burnt ? Math.floor(performance.now() / 160) % 2 : -1;
+      this.sirenR.material = ph === 0 ? mats.sirenRed : mats.sirenOff;
+      this.sirenB.material = ph === 1 ? mats.sirenBlue : mats.sirenOff;
     }
 
     // vehicle LOD: distant cars drop trim, lights and wheels

@@ -86,7 +86,7 @@ function testCell(i, j, ox, oy, oz, dx, dy, dz, best) {
  * Cast a ray (unit direction) up to maxT. `cars` / `chars` are dynamic objects;
  * `ignore` is skipped (the shooter). Returns a shared hit object or null.
  */
-export function raycast(ox, oy, oz, dx, dy, dz, maxT, { cars = [], peds = [], player = null, ignore = null } = {}) {
+export function raycast(ox, oy, oz, dx, dy, dz, maxT, { cars = [], peds = [], cops = [], player = null, ignore = null } = {}) {
   const best = hit;
   best.t = maxT; best.kind = ''; best.ref = null;
 
@@ -122,6 +122,10 @@ export function raycast(ox, oy, oz, dx, dy, dz, maxT, { cars = [], peds = [], pl
   for (const p of peds) {
     if (p.state === 'dead' || p.state === 'down') continue;
     rayCylinder(ox, oy, oz, dx, dy, dz, p.pos.x, p.pos.z, 0.32, p.pos.y, p.pos.y + 1.75, best, 'ped', p);
+  }
+  for (const c of cops) {
+    if (c.state === 'dead') continue;
+    rayCylinder(ox, oy, oz, dx, dy, dz, c.pos.x, c.pos.z, 0.34, c.pos.y, c.pos.y + 1.8, best, 'cop', c);
   }
   if (player && player !== ignore && !player.vehicle && !player.dead) {
     rayCylinder(ox, oy, oz, dx, dy, dz, player.pos.x, player.pos.z, 0.32, player.pos.y, player.pos.y + 1.75, best, 'player', player);

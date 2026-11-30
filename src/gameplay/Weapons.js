@@ -17,7 +17,7 @@ export const WEAPONS = [
 
 const STEEL = 0x24262a, POLY = 0x141516, WOOD = 0x5a3a22, BRIGHT = 0x6a6d72;
 
-function buildModel(id) {
+export function buildModel(id) {
   const b = new GeoBuilder();
   // origin = grip / hand point, barrel along +z
   if (id === 'pistol') {
@@ -61,7 +61,7 @@ const _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion();
 const _m = new THREE.Matrix4(), _up = new THREE.Vector3(0, 1, 0);
 
 /** Rotate `arm` so the shoulder->hand line points along `dir` (elbow straightened first). */
-function pointArm(arm, fore, hand, tposeFore, dir, bend = 0) {
+export function pointArm(arm, fore, hand, tposeFore, dir, bend = 0) {
   fore.quaternion.copy(tposeFore);
   if (bend) fore.quaternion.multiply(_q2.setFromAxisAngle(_up, bend));
   arm.updateMatrixWorld(true);
@@ -139,7 +139,7 @@ export class PlayerWeapons {
     cam.getWorldDirection(this.camDir);
     const start = _v3.copy(cam.position).addScaledVector(this.camDir, game.rig.colDist * 0.9);
     const r = raycast(start.x, start.y, start.z, this.camDir.x, this.camDir.y, this.camDir.z, 400,
-      { cars: game.traffic.cars, peds: game.peds.list, player: p, ignore: p });
+      { cars: game.traffic.cars, peds: game.peds.list, cops: game.police.cops, player: p, ignore: p });
     if (r) this.aimPoint.set(r.x, r.y, r.z); else this.aimPoint.copy(start).addScaledVector(this.camDir, 400);
 
     if (!canFight || !this.armed) return;
@@ -171,7 +171,7 @@ export class PlayerWeapons {
     for (let k = 0; k < w.pellets; k++) {
       const d = _v2.set(base.x + (Math.random() - 0.5) * 2 * spread, base.y + (Math.random() - 0.5) * 2 * spread, base.z + (Math.random() - 0.5) * 2 * spread).normalize();
       const hit = raycast(this.muzzle.x, this.muzzle.y, this.muzzle.z, d.x, d.y, d.z, w.range,
-        { cars: game.traffic.cars, peds: game.peds.list, player: game.player, ignore: game.player });
+        { cars: game.traffic.cars, peds: game.peds.list, cops: game.police.cops, player: game.player, ignore: game.player });
       const ex = hit ? hit.x : this.muzzle.x + d.x * w.range, ey = hit ? hit.y : this.muzzle.y + d.y * w.range, ez = hit ? hit.z : this.muzzle.z + d.z * w.range;
       if (k === 0 || Math.random() < 0.3) this.fx.tracer(this.muzzle.x, this.muzzle.y, this.muzzle.z, ex, ey, ez);
       if (hit) {

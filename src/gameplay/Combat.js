@@ -21,6 +21,7 @@ export class Combat {
       case 'car': this.damageCar(h.ref, dmg); return true;
       case 'parked': this.damageCar(g.activateParked(h.ref), dmg); return true;
       case 'player': this.damagePlayer(dmg); return true;
+      case 'cop': g.police.damageCop(h.ref, dmg, dir); return true;
       default: return false;
     }
   }
@@ -74,6 +75,10 @@ export class Combat {
       }
     }
     g.peds.panic({ x, z }, 60);
+    for (const c of g.police.cops) {
+      const d = Math.hypot(c.pos.x - x, c.pos.z - z);
+      if (d < R) g.police.damageCop(c, 200, { x: (c.pos.x - x) / (d || 1), z: (c.pos.z - z) / (d || 1) });
+    }
     for (const v of g.traffic.cars) {
       if (v === source) continue;
       const dx = v.pos.x - x, dz = v.pos.z - z, d = Math.hypot(dx, dz);

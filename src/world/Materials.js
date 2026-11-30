@@ -418,6 +418,10 @@ export function initMaterials(renderer) {
   mats.taillight = new THREE.MeshStandardMaterial({ color: 0x3a0303, roughness: 0.2, emissive: 0xff1808, emissiveIntensity: 0.3 });
   mats.brakelight = new THREE.MeshStandardMaterial({ color: 0x5a0505, roughness: 0.2, emissive: 0xff2010, emissiveIntensity: 6 });
   mats.taxiSign = new THREE.MeshStandardMaterial({ color: 0xffe9a0, emissive: 0xffd060, emissiveIntensity: 0.5 });
+  mats.policePaint = new THREE.MeshPhysicalMaterial({ color: 0x10182a, metalness: 0.5, roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.04 });
+  mats.sirenRed = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff1a1a).multiplyScalar(8) });
+  mats.sirenBlue = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x1a50ff).multiplyScalar(9) });
+  mats.sirenOff = new THREE.MeshStandardMaterial({ color: 0x331a1a, roughness: 0.3 });
   mats.burnt = new THREE.MeshStandardMaterial({ color: 0x1a1816, roughness: 0.95, metalness: 0.3 });
   mats.burntGlass = new THREE.MeshStandardMaterial({ color: 0x0a0a0a, roughness: 0.9 });
 }

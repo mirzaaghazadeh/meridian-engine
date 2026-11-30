@@ -36,12 +36,22 @@ export class AudioSys {
       return g;
     };
     this.rainGain = loop('highpass', 1400, 0);
+    // siren: a wailing tone (LFO sweeping the pitch)
+    this.siren = ctx.createOscillator(); this.siren.type = 'sawtooth'; this.siren.frequency.value = 950;
+    const lfo = ctx.createOscillator(); lfo.frequency.value = 0.42;
+    const lfoGain = ctx.createGain(); lfoGain.gain.value = 380;
+    lfo.connect(lfoGain); lfoGain.connect(this.siren.frequency);
+    const sf = ctx.createBiquadFilter(); sf.type = 'lowpass'; sf.frequency.value = 2200;
+    this.sirenGain = ctx.createGain(); this.sirenGain.gain.value = 0;
+    this.siren.connect(sf); sf.connect(this.sirenGain); this.sirenGain.connect(this.master);
+    this.siren.start(); lfo.start();
     this.cityGain = loop('lowpass', 300, 0.035);   // distant traffic rumble
   }
 
-  update({ vehicle, rain }) {
+  update({ vehicle, rain, sirenDist = 999 }) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
+    this.sirenGain.gain.setTargetAtTime(Math.max(0, 1 - sirenDist / 200) * 0.05, t, 0.3);
     if (vehicle) {
       const sp = Math.abs(vehicle.vf);
       const gears = [0, 8, 15, 23, 32, 43, 60];
