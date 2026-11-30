@@ -212,8 +212,8 @@ export class Pedestrians {
           if (sp < 2.5) continue;
           const s = Math.sin(c.heading), co = Math.cos(c.heading);
           let hit = false;
-          for (const e of [1, 0, -1]) {
-            const cx = c.pos.x + s * c.halfLen * e, cz = c.pos.z + co * c.halfLen * e;
+          for (const e of c.offsets) {
+            const cx = c.pos.x + s * e, cz = c.pos.z + co * e;
             const ddx = ped.pos.x - cx, ddz = ped.pos.z - cz, r = c.radius + 0.3;
             if (ddx * ddx + ddz * ddz < r * r) { hit = true; break; }
           }

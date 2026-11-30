@@ -161,8 +161,8 @@ export class Traffic {
       const ox = o.x - car.pos.x, oz = o.z - car.pos.z;
       const fd = ox * sh + oz * ch;
       if (fd <= 0.5 || fd > 22) continue;
-      if (Math.abs(-ox * ch + oz * sh) > o.r + 1.25) continue;
-      const v = stopSpeed(fd - (o.car ? 5.6 : 3.2));
+      if (Math.abs(-ox * ch + oz * sh) > o.r + car.radius + 0.3) continue;
+      const v = stopSpeed(fd - (o.len + car.spec.len / 2 + (o.car ? 1.6 : 1.4)));
       if (v < target) {
         target = v;
         if (o.car && !o.ref.isPlayer && (o.ref.mode === 'physics' || Math.abs(angleDiff(car.heading, o.ref.heading)) > 0.5)) crossBlocked = true;
@@ -200,7 +200,8 @@ export class Traffic {
         const B = cars[b];
         if (A.mode === 'ai' && B.mode === 'ai') continue;
         const dx = A.pos.x - B.pos.x, dz = A.pos.z - B.pos.z;
-        if (dx * dx + dz * dz > 36) continue;
+        const reach = A.spec.len / 2 + B.spec.len / 2 + 1;
+        if (dx * dx + dz * dz > reach * reach) continue;
         this.collidePair(A, B, audio);
       }
     }
@@ -208,9 +209,10 @@ export class Traffic {
 
   collidePair(A, B, audio) {
     const sa = Math.sin(A.heading), ca = Math.cos(A.heading), sb = Math.sin(B.heading), cb = Math.cos(B.heading);
-    for (const ia of [1, -1]) for (const ib of [1, -1]) {
-      const ax = A.pos.x + sa * A.halfLen * ia, az = A.pos.z + ca * A.halfLen * ia;
-      const bx = B.pos.x + sb * B.halfLen * ib, bz = B.pos.z + cb * B.halfLen * ib;
+    for (const oa of A.offsets) for (const ob of B.offsets) {
+      const ia = Math.sign(oa), ib = Math.sign(ob);
+      const ax = A.pos.x + sa * oa, az = A.pos.z + ca * oa;
+      const bx = B.pos.x + sb * ob, bz = B.pos.z + cb * ob;
       let nx = ax - bx, nz = az - bz;
       const d = Math.hypot(nx, nz), min = A.radius + B.radius;
       if (d >= min || d < 1e-5) continue;
@@ -231,6 +233,7 @@ export class Traffic {
           A.impact = Math.max(A.impact, -vrel);
           B.impact = Math.max(B.impact, -vrel);
           audio?.impact(-vrel);
+          if (-vrel > 8) { const dmg = (-vrel - 8) * 2.5; A.health -= dmg; B.health -= dmg; }
         }
       }
     }

@@ -418,6 +418,8 @@ export function initMaterials(renderer) {
   mats.taillight = new THREE.MeshStandardMaterial({ color: 0x3a0303, roughness: 0.2, emissive: 0xff1808, emissiveIntensity: 0.3 });
   mats.brakelight = new THREE.MeshStandardMaterial({ color: 0x5a0505, roughness: 0.2, emissive: 0xff2010, emissiveIntensity: 6 });
   mats.taxiSign = new THREE.MeshStandardMaterial({ color: 0xffe9a0, emissive: 0xffd060, emissiveIntensity: 0.5 });
+  mats.burnt = new THREE.MeshStandardMaterial({ color: 0x1a1816, roughness: 0.95, metalness: 0.3 });
+  mats.burntGlass = new THREE.MeshStandardMaterial({ color: 0x0a0a0a, roughness: 0.9 });
 }
 
 /** Called once per frame by the time-of-day system. */
@@ -429,4 +431,8 @@ export function updateMaterials(night, day) {
   mats.headlight.emissiveIntensity = 0.2 + night * 5;
   mats.taillight.emissiveIntensity = 0.3 + night * 2.2;
   mats.taxiSign.emissiveIntensity = 0.5 + night * 2;
+  if (mats.signs) {
+    mats.signs.emissiveIntensity = 0.25 + night * 2.6;
+    mats.ads.emissiveIntensity = 0.05 + night * 1.2;
+  }
 }

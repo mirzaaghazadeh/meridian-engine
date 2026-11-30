@@ -161,7 +161,7 @@ function generateCell(i, j) {
         if (r() > occ) continue;
         if (k === hydrantEdge && Math.abs(t - hydrantT) < 4) continue;
         if (k === busEdge && t > 54 && t < 67) continue;
-        const [x, z] = edgePoint(x0, z0, k, t, ROAD_HALF - PARK_OFF);
+        const [x, z] = edgePoint(x0, z0, k, t, PARK_OFF);
         const id = `${i},${j},${k},${s}`;
         const type = pick(PARK_TYPES);
         const h = HEAD[k] + (r() - 0.5) * 0.04;

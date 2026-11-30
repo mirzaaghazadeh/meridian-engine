@@ -3,6 +3,8 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 import { CELL, ROAD_HALF, CURB_H, getCell } from './CityGen.js';
 import { mats } from './Materials.js';
 import { signalState } from './Signals.js';
+import { buildPropsMesh, buildExtras } from './Props.js';
+import { ParkedCars } from './ParkedCars.js';
 
 const _m = new THREE.Matrix4();
 const _c = new THREE.Color();
@@ -47,7 +49,7 @@ class InstancePool {
 function crownGeometry() {
   const blobs = [[0, 5.0, 0, 1.9], [1.1, 4.4, 0.5, 1.45], [-1.0, 4.6, -0.6, 1.55], [0.2, 6.1, -0.2, 1.35], [-0.3, 4.1, 1.0, 1.35], [0.6, 5.4, -1.1, 1.3]];
   const parts = blobs.map(([x, y, z, r]) => {
-    const g = new THREE.IcosahedronGeometry(r, 2);
+    const g = new THREE.IcosahedronGeometry(r, 1);
     const p = g.attributes.position;
     for (let i = 0; i < p.count; i++) {
       const vx = p.getX(i), vy = p.getY(i), vz = p.getZ(i);
@@ -79,9 +81,12 @@ export class Streamer {
     this.radius = 5.4;
     this.detailRadius = 2.2;
     this.shadowRadius = 2.6;
+    this.extrasRadius = 3.6;
     this.buildBudget = 2;
     this.detailBudget = 2;
-    this.stats = { loaded: 0, detailed: 0, pending: 0 };
+    this.extrasBudget = 1;
+    this.stats = { loaded: 0, detailed: 0, extras: 0, pending: 0, parked: 0 };
+    this.parked = new ParkedCars(scene);
 
     const inner = CELL - 2 * ROAD_HALF;
     const curbs = [
@@ -150,16 +155,21 @@ export class Streamer {
       this.chunks.set(ch.key, ch);
     }
 
-    let built = 0, detailed = 0;
+    let built = 0, detailed = 0, ex = 0, exBuilt = 0;
     for (const ch of this.chunks.values()) {
       const d = Math.hypot(ch.i - pi, ch.j - pj);
       if (d <= this.detailRadius && !ch.detail && (unlimited || built < this.detailBudget)) { this.buildDetail(ch); built++; }
       else if (ch.detail && d > this.detailRadius + 0.8) this.removeDetail(ch);
+      if (d <= this.extrasRadius && !ch.extras && (unlimited || exBuilt < this.extrasBudget)) { this.buildExtras(ch); exBuilt++; }
+      else if (ch.extras && d > this.extrasRadius + 0.8) this.removeExtras(ch);
       if (ch.bmesh) ch.bmesh.castShadow = d <= this.shadowRadius;
       if (ch.detail) detailed++;
+      if (ch.extras) ex++;
     }
     this.stats.loaded = this.chunks.size;
     this.stats.detailed = detailed;
+    this.stats.extras = ex;
+    this.stats.parked = this.parked.count;
     this.stats.pending = missing.length - n;
   }
 
@@ -190,7 +200,18 @@ export class Streamer {
       bmesh.receiveShadow = true;
       this.scene.add(bmesh);
     }
-    return { key, i, j, cell, pool, bmesh, detail: null };
+    return { key, i, j, cell, pool, bmesh, detail: null, extras: null };
+  }
+
+  buildExtras(ch) {
+    ch.extras = buildExtras(ch.cell);
+    for (const m of ch.extras) this.scene.add(m);
+  }
+
+  removeExtras(ch) {
+    if (!ch.extras) return;
+    for (const m of ch.extras) { this.scene.remove(m); m.geometry.dispose(); }
+    ch.extras = null;
   }
 
   buildDetail(ch) {
@@ -218,6 +239,13 @@ export class Streamer {
       inst(G.trunk, mats.trunk, cell.trees, place);
       inst(G.crown, mats.leaf, cell.trees, place, { color: (t) => t.c });
     }
+    if (cell.bushes.length) {
+      inst(G.crown, mats.leaf, cell.bushes, (b, o) => { o.position.set(b.x, CURB_H - 2.7 * b.s, b.z); o.rotation.y = b.r; o.scale.setScalar(b.s); }, { color: (b) => b.c });
+    }
+    const geos = [];
+    const props = buildPropsMesh(cell);
+    if (props) { group.add(props); geos.push(props.geometry); }
+    this.parked.addCell(cell);
     const lampPlace = (l, o) => { o.position.set(l.x, CURB_H, l.z); o.rotation.y = l.rot; };
     inst(G.lampPole, mats.metal, cell.lamps, lampPlace);
     inst(G.lampHead, mats.lampHead, cell.lamps, lampPlace, { shadow: false });
@@ -246,18 +274,21 @@ export class Streamer {
       }
     }
     this.scene.add(group);
-    ch.detail = { group, disposables, ns, ew };
+    ch.detail = { group, disposables, geos, ns, ew };
   }
 
   removeDetail(ch) {
     if (!ch.detail) return;
     this.scene.remove(ch.detail.group);
     for (const m of ch.detail.disposables) m.dispose();
+    for (const g of ch.detail.geos) g.dispose();
+    this.parked.removeCell(ch.cell);
     ch.detail = null;
   }
 
   unload(ch) {
     this.removeDetail(ch);
+    this.removeExtras(ch);
     ch.pool.remove(ch.key);
     this.pools.curb.remove(ch.key);
     this.pools.lawn.remove(ch.key);

@@ -1,4 +1,4 @@
-import { CELL, ROAD_HALF, CURB_H, getCell } from '../world/CityGen.js';
+import { CELL, ROAD_HALF, CURB_H, getCell, claimedSpots } from '../world/CityGen.js';
 
 /**
  * Static-world collision queries. The world is a grid, so a query only has to
@@ -36,6 +36,7 @@ export function collideCircle(pos, r, outN) {
       hit = true;
     }
     for (const o of c.obstacles) {
+      if (o.spot && claimedSpots.has(o.spot)) continue;
       const dx = pos.x - o.x, dz = pos.z - o.z, min = r + o.r;
       const d2 = dx * dx + dz * dz;
       if (d2 >= min * min || d2 < 1e-10) continue;

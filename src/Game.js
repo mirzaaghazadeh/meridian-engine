@@ -4,11 +4,14 @@ import { Traffic } from './ai/Traffic.js';
 import { Pedestrians } from './ai/Pedestrians.js';
 import { CameraRig } from './core/CameraRig.js';
 import { collideCircle, groundHeight } from './physics/Collision.js';
+import { Vehicle } from './entities/Vehicle.js';
+import { PARK_OFF } from './world/CityGen.js';
 
 /** Gameplay layer: owns the player, vehicles, pedestrians and the camera. */
 export class Game {
-  constructor({ scene, camera, input, audio, characters }) {
+  constructor({ scene, camera, input, audio, characters, streamer }) {
     this.scene = scene;
+    this.parked = streamer.parked;
     this.camera = camera;
     this.input = input;
     this.audio = audio;
@@ -30,17 +33,29 @@ export class Game {
   get focus() { return this.player.vehicle ? this.player.vehicle.pos : this.player.pos; }
 
   populate() {
-    this.traffic.spawnParked(7.6, 38, Math.PI, { type: 'sedan', paint: 0 });
+    this.traffic.spawnParked(PARK_OFF, 38, Math.PI, { type: 'sedan', paint: 0 });
     this.traffic.fill(this.focus);
     this.peds.fill(this.focus);
+  }
+
+  /** Swap a parked dummy for a real, simulated vehicle. */
+  activateParked(spot) {
+    this.parked.claim(spot);
+    const v = new Vehicle(this.scene, spot.x, spot.z, spot.h, { type: spot.type, paint: spot.paint, spotId: spot.id });
+    v.mode = 'physics';
+    v.controls.handbrake = true;
+    this.traffic.cars.push(v);
+    return v;
   }
 
   preStep() {
     const inp = this.input, p = this.player;
     const near = p.vehicle ? null : this.traffic.nearest(p.pos, 3.6);
+    const spot = p.vehicle || near ? null : this.parked.nearest(p.pos.x, p.pos.z, 3.4);
     if (inp.hit('KeyF')) {
       if (p.vehicle) this.exitVehicle();
       else if (near) this.enterVehicle(near);
+      else if (spot) this.enterVehicle(this.activateParked(spot));
     }
     if (p.vehicle) {
       const c = p.vehicle.controls;
@@ -50,7 +65,7 @@ export class Game {
       c.steer = (k('KeyD', 'ArrowRight') ? 1 : 0) - (k('KeyA', 'ArrowLeft') ? 1 : 0);
       c.handbrake = inp.key('Space');
     }
-    this.prompt = !p.vehicle && near ? 'Press <b>F</b> to get in' : '';
+    this.prompt = !p.vehicle && (near || spot) ? 'Press <b>F</b> to get in' : '';
   }
 
   enterVehicle(v) {
@@ -84,14 +99,14 @@ export class Game {
     this.simTime += h;
     const p = this.player, cars = this.traffic.cars, obs = this.obs;
     let n = 0;
-    const push = (x, z, r, car, ref) => {
+    const push = (x, z, r, car, ref, len) => {
       const o = obs[n] || (obs[n] = {});
-      o.x = x; o.z = z; o.r = r; o.car = car; o.ref = ref;
+      o.x = x; o.z = z; o.r = r; o.car = car; o.ref = ref; o.len = len;
       n++;
     };
-    for (const c of cars) push(c.pos.x, c.pos.z, 1.0, true, c);
-    for (const ped of this.peds.list) if (ped.state !== 'down') push(ped.pos.x, ped.pos.z, 0.45, false, ped);
-    if (!p.vehicle) push(p.pos.x, p.pos.z, 0.5, false, p);
+    for (const c of cars) push(c.pos.x, c.pos.z, c.radius, true, c, c.spec.len / 2);
+    for (const ped of this.peds.list) if (ped.state === 'walk' || ped.state === 'wait') push(ped.pos.x, ped.pos.z, 0.45, false, ped, 0.3);
+    if (!p.vehicle && !p.dead) push(p.pos.x, p.pos.z, 0.5, false, p, 0.3);
 
     this.traffic.stepAI(h, obs, n, this.simTime);
     if (!p.vehicle) p.step(h, this.input, this.rig.yaw);
@@ -106,10 +121,10 @@ export class Game {
     const p = this.player;
     for (const c of cars) {
       const dx = p.pos.x - c.pos.x, dz = p.pos.z - c.pos.z;
-      if (dx * dx + dz * dz > 25) continue;
+      if (dx * dx + dz * dz > (c.spec.len / 2 + 1.5) ** 2) continue;
       const s = Math.sin(c.heading), co = Math.cos(c.heading);
-      for (const e of [1, 0, -1]) {
-        const cx = c.pos.x + s * c.halfLen * e, cz = c.pos.z + co * c.halfLen * e;
+      for (const e of c.offsets) {
+        const cx = c.pos.x + s * e, cz = c.pos.z + co * e;
         const ex = p.pos.x - cx, ez = p.pos.z - cz, d = Math.hypot(ex, ez), min = c.radius + p.radius;
         if (d < min && d > 1e-4) { p.pos.x += (ex / d) * (min - d); p.pos.z += (ez / d) * (min - d); }
       }

@@ -30,8 +30,24 @@ const TYPES = {
     lower: [[-2.42, 0.45], [-2.45, 0.8], [-2.38, 1.12], [-2.2, 1.16], [1.1, 1.16], [2.0, 1.06], [2.42, 0.88], [2.44, 0.48]],
     cabin: [[-2.3, 1.14], [-2.2, 1.78], [0.45, 1.8], [1.18, 1.15]], cabinW: 1.66,
   },
+  van: {
+    len: 5.3, width: 2.02, wheelR: 0.38, wf: 1.75, wr: -1.7, track: 0.88, health: 140,
+    lower: [[-2.62, 0.42], [-2.65, 0.8], [-2.63, 1.22], [-2.45, 1.25], [1.55, 1.25], [2.3, 1.12], [2.6, 0.9], [2.62, 0.45]],
+    cabin: [[-2.58, 1.22], [-2.52, 2.3], [1.3, 2.3], [2.08, 1.23]], cabinW: 1.94,
+  },
+  bus: {
+    len: 11.2, width: 2.5, wheelR: 0.5, wf: 3.7, wr: -3.5, track: 1.08, health: 260, maxSpeed: 22,
+    lower: [[-5.6, 0.42], [-5.62, 0.9], [-5.6, 1.32], [-5.4, 1.34], [5.1, 1.34], [5.52, 1.26], [5.6, 0.9], [5.58, 0.46]],
+    cabin: [[-5.55, 1.32], [-5.5, 3.0], [5.35, 3.0], [5.56, 1.33]], cabinW: 2.44,
+  },
 };
-const TYPE_NAMES = Object.keys(TYPES);
+export { TYPES };
+const WEIGHTS = [['sedan', 0.38], ['hatch', 0.25], ['suv', 0.2], ['van', 0.11], ['bus', 0.06]];
+export function pickType() {
+  let r = Math.random();
+  for (const [n, w] of WEIGHTS) { if ((r -= w) < 0) return n; }
+  return 'sedan';
+}
 
 function extrudeProfile(points, width, bevel, arches, wheelR) {
   const s = new THREE.Shape();
@@ -67,9 +83,9 @@ function colored(geo, hex) {
 }
 
 function wheelGeometry(r) {
-  const tire = colored(new THREE.CylinderGeometry(r, r, 0.25, 28, 1).rotateZ(Math.PI / 2), 0x141414);
-  const sidewall = colored(new THREE.TorusGeometry(r * 0.82, r * 0.16, 8, 28).rotateY(Math.PI / 2), 0x1b1b1b);
-  const rim = colored(new THREE.CylinderGeometry(r * 0.66, r * 0.66, 0.255, 24, 1).rotateZ(Math.PI / 2), 0x9a9da0);
+  const tire = colored(new THREE.CylinderGeometry(r, r, 0.25, 20, 1).rotateZ(Math.PI / 2), 0x141414);
+  const sidewall = colored(new THREE.TorusGeometry(r * 0.82, r * 0.16, 5, 20).rotateY(Math.PI / 2), 0x1b1b1b);
+  const rim = colored(new THREE.CylinderGeometry(r * 0.66, r * 0.66, 0.255, 16, 1).rotateZ(Math.PI / 2), 0x9a9da0);
   const hub = colored(new THREE.CylinderGeometry(r * 0.16, r * 0.16, 0.27, 12, 1).rotateZ(Math.PI / 2), 0xc8cacc);
   const parts = [tire, rim, hub];
   for (const side of [-1, 1]) {
@@ -86,7 +102,7 @@ function wheelGeometry(r) {
 }
 
 const GEO = {};
-function geometryFor(name) {
+export function geometryFor(name) {
   if (GEO[name]) return GEO[name];
   const t = TYPES[name];
   const body = extrudeProfile(t.lower, t.width, 0.15, [t.wf, t.wr], t.wheelR);
@@ -135,12 +151,15 @@ export const WHEELBASE = 2.75;
 const _n = { x: 0, z: 0 };
 
 export class Vehicle {
-  constructor(scene, x, z, heading, { type, paint, taxi = false } = {}) {
+  constructor(scene, x, z, heading, { type, paint, taxi = false, spotId = null } = {}) {
     this.scene = scene;
-    this.typeName = type || TYPE_NAMES[Math.floor(Math.random() * TYPE_NAMES.length)];
+    this.typeName = type || pickType();
+    if (taxi && this.typeName !== 'sedan' && this.typeName !== 'hatch') taxi = false;
     const t = (this.spec = TYPES[this.typeName]);
     const g = geometryFor(this.typeName);
-    const paintMat = taxi ? mats.taxiPaint : mats.paints[paint ?? Math.floor(Math.random() * mats.paints.length)];
+    this.paint = paint ?? Math.floor(Math.random() * mats.paints.length);
+    const paintMat = taxi ? mats.taxiPaint : mats.paints[this.paint];
+    this.spotId = spotId;
 
     this.mesh = new THREE.Group();
     this.body = new THREE.Group();
@@ -151,9 +170,11 @@ export class Vehicle {
       parent.add(m);
       return m;
     };
-    add(g.body, paintMat, this.body);
-    add(g.cabin, mats.carGlass, this.body);
-    this.detailParts = [add(g.trim, mats.trim, this.body), add(g.head, mats.headlight, this.body, false)];
+    this.bodyMesh = add(g.body, paintMat, this.body);
+    this.cabinMesh = add(g.cabin, mats.carGlass, this.body);
+    this.head = null;
+    this.head = add(g.head, mats.headlight, this.body, false);
+    this.detailParts = [add(g.trim, mats.trim, this.body), this.head];
     this.tail = add(g.tail, mats.taillight, this.body, false);
     this.detailParts.push(this.tail);
     if (taxi) this.detailParts.push(add(g.taxiSign, mats.taxiSign, this.body, false));
@@ -185,17 +206,38 @@ export class Vehicle {
     this.spin = 0; this.impact = 0;
     this.radius = t.width / 2 + 0.08;
     this.halfLen = t.len / 2 - this.radius;
+    // collision circles spaced along the body (long vehicles get more of them)
+    const n = Math.max(2, Math.ceil((this.halfLen * 2) / (this.radius * 1.4)));
+    this.offsets = Array.from({ length: n + 1 }, (_, k) => -this.halfLen + (2 * this.halfLen * k) / n);
+    this.height = Math.max(t.cabin[1][1], t.cabin[2][1]) + 0.12;
+    this.maxHealth = this.health = t.health || 100;
+    this.burnt = false;
+    this.onFire = 0;
+    this.disabled = false;
     this.lod = 0;
+  }
+
+  /** After an explosion: charred shell, no lights, can't be driven. */
+  setBurnt() {
+    this.burnt = true;
+    this.disabled = true;
+    this.health = 0;
+    this.bodyMesh.material = mats.burnt;
+    this.cabinMesh.material = mats.burntGlass;
+    this.head.material = mats.burntGlass;
+    this.tail.material = mats.burntGlass;
+    Object.assign(this.controls, { throttle: 0, brake: 0, steer: 0, handbrake: true });
   }
 
   /** Arcade bicycle model: engine/brake/drag along the heading, lateral grip decays slip. */
   physics(dt) {
     const c = this.controls;
+    if (this.disabled) Object.assign(c, { throttle: 0, brake: 0, steer: 0, handbrake: true });
     const sh = Math.sin(this.heading), ch = Math.cos(this.heading);
     let vf = this.vel.x * sh + this.vel.z * ch;
     const vr = -this.vel.x * ch + this.vel.z * sh;
     const speed = Math.abs(vf);
-    const MAX_F = 58, MAX_R = 11;
+    const MAX_F = this.spec.maxSpeed || 58, MAX_R = 11;
 
     if (c.throttle > 0) {
       if (vf < -0.5) vf += 18 * dt;
@@ -236,8 +278,8 @@ export class Vehicle {
   collideWorld() {
     const sh = Math.sin(this.heading), ch = Math.cos(this.heading);
     let hit = false, nx = 0, nz = 0;
-    for (const s of [1, -1]) {
-      const p = { x: this.pos.x + sh * this.halfLen * s, z: this.pos.z + ch * this.halfLen * s };
+    for (const o of this.offsets) {
+      const p = { x: this.pos.x + sh * o, z: this.pos.z + ch * o };
       const ox = p.x, oz = p.z;
       if (collideCircle(p, this.radius, _n)) {
         this.pos.x += p.x - ox;
@@ -255,6 +297,7 @@ export class Vehicle {
       this.vel.z -= nz * vn * 1.25;
       this.vel.multiplyScalar(1 - 0.35 * Math.min(1, -vn / 25));
       this.impact = Math.max(this.impact, -vn);
+      if (-vn > 9) this.health -= (-vn - 9) * 2.2;   // hard crashes wear the car down
     }
   }
 
@@ -272,8 +315,10 @@ export class Vehicle {
     for (const w of this.wheels) w.rotation.x = this.spin;
     for (const p of this.frontPivots) p.rotation.y = -this.steerAngle;
 
-    const braking = this.isPlayer && ((this.controls.brake > 0 && this.vf > 0.5) || this.controls.handbrake);
-    this.tail.material = braking ? mats.brakelight : mats.taillight;
+    if (!this.burnt) {
+      const braking = this.isPlayer && ((this.controls.brake > 0 && this.vf > 0.5) || this.controls.handbrake);
+      this.tail.material = braking ? mats.brakelight : mats.taillight;
+    }
 
     // vehicle LOD: distant cars drop trim, lights and wheels
     if (camPos) {

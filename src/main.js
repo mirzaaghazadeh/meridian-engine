@@ -3,6 +3,7 @@ import { Engine } from './core/Engine.js';
 import { Input } from './core/Input.js';
 import { lerp } from './core/math.js';
 import { initMaterials } from './world/Materials.js';
+import { initPropMaterials } from './world/Props.js';
 import { TimeOfDay } from './world/Sky.js';
 import { Weather } from './world/Weather.js';
 import { Ground } from './world/Ground.js';
@@ -33,6 +34,7 @@ const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.2, 26
 status('Generating materials…');
 await new Promise(requestAnimationFrame);
 initMaterials(renderer);
+initPropMaterials(renderer);
 
 const engine = new Engine();
 const input = new Input(renderer.domElement);
@@ -50,7 +52,7 @@ await characters.load((bytes) => status(`Loading characters… ${(bytes / 1e6).t
 
 status('Streaming city…');
 await new Promise(requestAnimationFrame);
-const game = new Game({ scene, camera, input, audio, characters });
+const game = new Game({ scene, camera, input, audio, characters, streamer });
 streamer.update(game.focus.x, game.focus.z, true);
 game.populate();
 loadingEl.remove();
@@ -130,7 +132,7 @@ engine.run((dt) => {
         `fps ${engine.fps.toFixed(0)}   frame ${engine.frameMs.toFixed(1)} ms   quality L${quality.level}`,
         `cpu  sim ${t.sim?.toFixed(2)}  stream ${t.stream?.toFixed(2)}  sky ${t.sky?.toFixed(2)}  render ${t.render?.toFixed(2)} ms`,
         `gpu  draw calls ${r.calls}   tris ${(r.triangles / 1e6).toFixed(2)} M`,
-        `world  chunks ${s.loaded} (detail ${s.detailed})  queued ${s.pending}  cell cache ${cacheSize()}`,
+        `world  chunks ${s.loaded} (detail ${s.detailed}, dressing ${s.extras})  queued ${s.pending}  cells ${cacheSize()}  parked ${s.parked}`,
         `ai  cars ${game.traffic.aiCount}/${game.traffic.cars.length}   peds ${game.peds.list.length}`,
         `pos  ${f.x.toFixed(0)}, ${f.z.toFixed(0)}   district ${districtDensity(Math.floor(f.x / CELL), Math.floor(f.z / CELL)).toFixed(2)}`,
         `fx  AO ${fx.ao.enabled ? 'on' : 'off'} (O)   bloom ${fx.bloom.enabled ? 'on' : 'off'} (B)   chars ${characters.ok ? 'rigged' : 'fallback'}`,
