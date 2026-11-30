@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Meridian Engine</title>
+  <link rel="stylesheet" href="style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="hud">
+    <div id="info"><div id="clock">--:--</div><div id="weather">clear</div></div>
+    <canvas id="minimap" width="400" height="400"></canvas>
+    <div id="speedo"><span id="speed">0</span><small>km/h</small></div>
+    <div id="prompt"></div>
+    <pre id="debug"></pre>
+    <div id="help">
+      <b>Controls</b>
+      <div><kbd>W A S D</kbd> move / drive</div>
+      <div><kbd>Shift</kbd> sprint &nbsp; <kbd>Space</kbd> jump / handbrake</div>
+      <div><kbd>F</kbd> enter / exit vehicle</div>
+      <div><kbd>Mouse</kbd> look (click to capture, Esc to release)</div>
+      <div><kbd>T</kbd> hold to fast-forward time</div>
+      <div><kbd>Y</kbd> cycle weather &nbsp; <kbd>B</kbd> bloom</div>
+      <div><kbd>I</kbd> engine stats &nbsp; <kbd>H</kbd> hide help</div>
+    </div>
+  </div>
+  <div id="start">
+    <div class="card">
+      <h1>MERIDIAN</h1>
+      <p>open-world engine prototype</p>
+      <button id="play">Click to play</button>
+      <p class="sub">streaming city · day/night · weather · traffic · crowds · vehicles</p>
+    </div>
+  </div>
+  <div id="loading">Generating city…</div>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
