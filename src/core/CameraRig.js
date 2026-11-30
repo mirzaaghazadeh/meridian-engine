@@ -19,14 +19,15 @@ export class CameraRig {
     this.dir = new THREE.Vector3();
   }
 
-  update(dt, input, target, vehicle) {
+  update(dt, input, target, vehicle, aiming = false) {
     const now = performance.now() / 1000;
-    const sens = 0.0021;
+    const sens = aiming ? 0.0013 : 0.0021;
     if (input.mouseDX || input.mouseDY) {
       this.yaw -= input.mouseDX * sens;
-      this.pitch = clamp(this.pitch + input.mouseDY * sens, -0.45, 1.25);
+      this.pitch = clamp(this.pitch + input.mouseDY * sens, -0.6, 1.25);
     }
-    let want = 3.6, height = 1.55, follow = 22, side = 0.45;
+    let want = 3.6, height = 1.55, follow = 22, side = 0.45, fovT = 58;
+    if (aiming && !vehicle) { want = 1.75; side = 0.62; height = 1.52; follow = 30; fovT = 44; }
     if (vehicle) {
       const sp = Math.abs(vehicle.vf);
       want = 7.2 + Math.min(sp, 45) * 0.06;
@@ -38,7 +39,9 @@ export class CameraRig {
       this.shake = Math.max(this.shake, Math.min(vehicle.impact * 0.025, 0.5));
       vehicle.impact = 0;
     }
-    this.dist = damp(this.dist, want, 3, dt);
+    this.dist = damp(this.dist, want, aiming ? 12 : 3, dt);
+    this.side = damp(this.side ?? side, side, 10, dt);
+    side = this.side;
     // over-the-shoulder offset on foot
     const sx = -Math.cos(this.yaw) * side, sz = Math.sin(this.yaw) * side;
     const tx = target.x + sx, ty = (vehicle ? vehicle.y : target.y) + height, tz = target.z + sz;
@@ -70,9 +73,9 @@ export class CameraRig {
       this.shake = damp(this.shake, 0, 7, dt);
     }
     cam.lookAt(this.focus);
-    const fov = vehicle ? 60 + Math.min(Math.abs(vehicle.vf), 50) * 0.3 : 58;
+    const fov = vehicle ? 60 + Math.min(Math.abs(vehicle.vf), 50) * 0.3 : fovT;
     if (Math.abs(cam.fov - fov) > 0.05) {
-      cam.fov = damp(cam.fov, fov, 3, dt);
+      cam.fov = damp(cam.fov, fov, aiming ? 10 : 3, dt);
       cam.updateProjectionMatrix();
     }
   }

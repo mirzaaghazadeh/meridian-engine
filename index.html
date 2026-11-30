@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Meridian Engine</title>
+  <title>Meridian</title>
   <link rel="stylesheet" href="style.css" />
   <script type="importmap">
     {
@@ -16,28 +16,41 @@
 </head>
 <body>
   <div id="hud">
+    <div id="hurt"></div>
     <div id="info"><div id="clock">--:--</div><div id="weather">clear</div></div>
-    <canvas id="minimap" width="400" height="400"></canvas>
+    <div id="topright">
+      <div id="money">$0</div>
+      <div id="wanted"></div>
+      <div id="weaponbox"><div id="wname">Unarmed</div><div id="ammo"></div></div>
+    </div>
+    <div id="area"></div>
+    <div id="mapwrap">
+      <canvas id="minimap" width="400" height="400"></canvas>
+      <div id="bars"><div class="bar"><i id="hp"></i></div><div class="bar armor"><i id="ap"></i></div></div>
+    </div>
     <div id="speedo"><span id="speed">0</span><small>km/h</small></div>
+    <div id="crosshair"><i></i><i></i><i></i><i></i></div>
+    <div id="objective"></div>
+    <div id="timer"></div>
+    <div id="toasts"></div>
     <div id="prompt"></div>
+    <div id="big"><div id="bigtitle"></div><div id="bigsub"></div></div>
     <pre id="debug"></pre>
     <div id="help">
       <b>Controls</b>
-      <div><kbd>W A S D</kbd> move / drive</div>
-      <div><kbd>Shift</kbd> sprint &nbsp; <kbd>Space</kbd> jump / handbrake</div>
-      <div><kbd>F</kbd> enter / exit vehicle</div>
-      <div><kbd>Mouse</kbd> look (click to capture, Esc to release)</div>
-      <div><kbd>T</kbd> hold to fast-forward time</div>
-      <div><kbd>Y</kbd> cycle weather &nbsp; <kbd>B</kbd> bloom</div>
-      <div><kbd>I</kbd> engine stats &nbsp; <kbd>H</kbd> hide help</div>
+      <div><kbd>W A S D</kbd> move / drive &nbsp; <kbd>Shift</kbd> sprint</div>
+      <div><kbd>Space</kbd> jump / handbrake &nbsp; <kbd>F</kbd> get in / out</div>
+      <div><kbd>Mouse</kbd> look &nbsp; <kbd>Right-click</kbd> aim &nbsp; <kbd>Left-click</kbd> shoot / punch</div>
+      <div><kbd>1</kbd>–<kbd>5</kbd> / wheel: fists, pistol, SMG, rifle, shotgun &nbsp; <kbd>R</kbd> reload</div>
+      <div><kbd>T</kbd> fast-forward time &nbsp; <kbd>Y</kbd> weather &nbsp; <kbd>I</kbd> stats &nbsp; <kbd>H</kbd> hide help</div>
     </div>
   </div>
   <div id="start">
     <div class="card">
       <h1>MERIDIAN</h1>
-      <p>open-world engine prototype</p>
+      <p>open-world engine</p>
       <button id="play">Click to play</button>
-      <p class="sub">streaming city · day/night · weather · traffic · crowds · vehicles</p>
+      <p class="sub">streaming city · day/night · weather · traffic · crowds · vehicles · combat</p>
     </div>
   </div>
   <div id="loading">Generating city…</div>

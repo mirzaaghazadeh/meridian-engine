@@ -43,7 +43,7 @@ export class Pedestrians {
       char, pos: new THREE.Vector3(x, 0.15, z), vel: new THREE.Vector3(), yaw: 0,
       speed: 1.15 + Math.random() * 0.45, anim: 0, state: 'walk', timer: 0, fall: 0, spin: 0,
       i: 0, j: 0, k: 0, dir: Math.random() < 0.5 ? 1 : -1, target: new THREE.Vector3(),
-      cross: null, joining: false, flee: 0,
+      cross: null, joining: false, flee: 0, health: 100, soldier,
     };
     this.list.push(ped);
     return ped;
@@ -101,7 +101,7 @@ export class Pedestrians {
     for (let k = this.list.length - 1; k >= 0; k--) {
       const p = this.list[k];
       const dx = p.pos.x - center.x, dz = p.pos.z - center.z;
-      if (dx * dx + dz * dz > 190 * 190) this.remove(k);
+      if (dx * dx + dz * dz > 190 * 190 || (p.state === 'dead' && p.timer < 0)) this.remove(k);
     }
     if (this.list.length < this.max) this.spawn(center, 70, 160);
   }
@@ -136,16 +136,53 @@ export class Pedestrians {
   }
 
   knock(ped, car, audio) {
+    const sp = Math.hypot(car.vel.x, car.vel.z);
+    const dx = ped.pos.x - car.pos.x, dz = ped.pos.z - car.pos.z, d = Math.hypot(dx, dz) || 1;
+    const vx = car.vel.x * 0.75 + (dx / d) * 2, vy = 1.5 + sp * 0.16, vz = car.vel.z * 0.75 + (dz / d) * 2;
+    car.vel.multiplyScalar(0.94);
+    audio?.impact(Math.min(sp, 12) * 0.6);
+    ped.health -= sp * 7;
+    if (ped.health <= 0) { this.kill(ped, vx, vy, vz); this.onKill?.(ped, car); return; }
     ped.state = 'down';
     ped.timer = 3 + Math.random() * 1.5;
     ped.cross = null;
-    const sp = Math.hypot(car.vel.x, car.vel.z);
-    const dx = ped.pos.x - car.pos.x, dz = ped.pos.z - car.pos.z, d = Math.hypot(dx, dz) || 1;
-    ped.vel.set(car.vel.x * 0.75 + (dx / d) * 2, 1.5 + sp * 0.16, car.vel.z * 0.75 + (dz / d) * 2);
+    ped.vel.set(vx, vy, vz);
     ped.spin = (Math.random() - 0.5) * 8;
     ped.char.frozen = true;
-    car.vel.multiplyScalar(0.94);
-    audio?.impact(Math.min(sp, 12) * 0.6);
+  }
+
+  /** Ped is killed: falls with the given velocity and stays down until cleaned up. */
+  kill(ped, vx, vy, vz) {
+    if (ped.state === 'dead') return;
+    ped.state = 'dead';
+    ped.health = 0;
+    ped.timer = 45;
+    ped.cross = null;
+    ped.vel.set(vx, vy, vz);
+    ped.spin = (Math.random() - 0.5) * 6;
+    ped.char.frozen = true;
+    this.onDeath?.(ped);
+  }
+
+  /** Everyone within `radius` of `pos` (or just `only`) runs away from it. */
+  panic(pos, radius, only = null) {
+    for (const ped of only ? [only] : this.list) {
+      if (ped.state !== 'walk' && ped.state !== 'wait') continue;
+      const dx = ped.pos.x - pos.x, dz = ped.pos.z - pos.z;
+      if (!only && dx * dx + dz * dz > radius * radius) continue;
+      ped.flee = 9 + Math.random() * 5;
+      if (ped.state === 'wait') { ped.state = 'walk'; ped.cross = null; this.arrive(ped); }
+      if (ped.cross || ped.joining) continue;
+      // heading toward the danger? turn around and run the other way round the block
+      const tx = ped.target.x - ped.pos.x, tz = ped.target.z - ped.pos.z;
+      if (tx * -dx + tz * -dz > 0) {
+        const prev = (ped.k - ped.dir + 4) % 4;
+        ped.dir = -ped.dir;
+        ped.k = prev;
+        cornerPos(ped.i, ped.j, prev, _a);
+        ped.target.set(_a.x, 0, _a.z);
+      }
+    }
   }
 
   step(dt, time, cars, player, audio) {
@@ -153,7 +190,7 @@ export class Pedestrians {
       switch (ped.state) {
         case 'walk': {
           const dx = ped.target.x - ped.pos.x, dz = ped.target.z - ped.pos.z, d = Math.hypot(dx, dz);
-          const sp = ped.flee > 0 ? 4.8 : ped.speed;
+          const sp = ped.flee > 0 ? 4.6 + ped.speed * 0.4 : ped.speed;
           if (d < 0.3) { this.arrive(ped); ped.anim = sp; break; }
           const s = Math.min(d, sp * dt);
           ped.pos.x += (dx / d) * s; ped.pos.z += (dz / d) * s;
@@ -169,6 +206,7 @@ export class Pedestrians {
           else if (ped.timer > 30) { ped.cross = null; ped.state = 'walk'; this.arrive(ped); }
           break;
         }
+        case 'dead':
         case 'down': {
           ped.vel.y -= 18 * dt;
           ped.pos.addScaledVector(ped.vel, dt);
@@ -183,7 +221,7 @@ export class Pedestrians {
           ped.fall = damp(ped.fall, 1, 7, dt);
           collideCircle(ped.pos, 0.3);
           ped.timer -= dt;
-          if (ped.timer <= 0) { ped.state = 'getup'; ped.timer = 0.9; }
+          if (ped.state === 'down' && ped.timer <= 0) { ped.state = 'getup'; ped.timer = 0.9; }
           ped.anim = 0;
           break;
         }

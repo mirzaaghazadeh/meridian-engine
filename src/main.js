@@ -57,7 +57,7 @@ streamer.update(game.focus.x, game.focus.z, true);
 game.populate();
 loadingEl.remove();
 // handle for poking at the engine from the browser console
-window.meridian = { THREE, scene, camera, renderer, engine, game, tod, weather, streamer, fx, characters };
+window.meridian = { THREE, scene, camera, renderer, engine, game, tod, weather, streamer, fx, characters, input, hud };
 
 const start = document.getElementById('start');
 start.addEventListener('click', () => {
@@ -93,7 +93,7 @@ engine.run((dt) => {
   if (input.hit('KeyB')) fx.bloom.enabled = !fx.bloom.enabled;
   if (input.hit('KeyO')) { fx.ao.enabled = !fx.ao.enabled; quality.aoUser = fx.ao.enabled; }
   if (input.hit('KeyH')) hud.toggleHelp();
-  if (input.hit('KeyI') || input.hit('Backquote')) hud.toggleDebug();
+  if (input.hit('KeyI')) hud.toggleDebug();
   tod.fast = input.key('KeyT');
 
   engine.profile('sim', () => {
@@ -109,6 +109,8 @@ engine.run((dt) => {
   ground.update(f.x, f.z);
   weather.update(dt, camera.position);
   engine.profile('sky', () => tod.update(dt, f, camera.position, weather.cur));
+  game.effects.light = lerp(1, 0.22, tod.night);
+  game.effects.setScale(camera, renderer);
   fx.bloom.strength = lerp(0.12, 0.6, tod.night);
   audio.update({ vehicle: game.player.vehicle, rain: weather.cur.rain });
 
@@ -116,16 +118,35 @@ engine.run((dt) => {
   engine.profile('render', () => fx.render(dt, tod.night));
   if (engine.frame > 120) adaptQuality(dt);
 
-  hud.update({
+  const P = game.player, W = game.weapons;
+  hud.update(dt, {
     clock: tod.clock,
     weather: weather.name,
-    vehicle: game.player.vehicle,
+    vehicle: P.vehicle,
     prompt: game.prompt,
     focus: f,
     camYaw: game.rig.yaw,
-    facing: game.player.vehicle ? game.player.vehicle.heading : game.player.yaw,
+    facing: P.vehicle ? P.vehicle.heading : P.yaw,
     cars: game.traffic.cars,
     peds: game.peds.list,
+    money: game.money ?? 0,
+    wanted: game.wanted?.level ?? 0,
+    wantedFlash: game.wanted?.searching ?? false,
+    weapon: W.weapon,
+    ammo: W.ammo[W.current],
+    reloading: W.reloading > 0,
+    health: P.health,
+    armor: P.armor,
+    crosshair: W.armed && !P.vehicle && !P.dead,
+    aiming: W.aiming,
+    hitMarker: W.hitMarker > 0,
+    toasts: game.toasts,
+    objective: game.objective,
+    timer: game.timerText,
+    big: P.dead ? { title: game.deathText, sub: game.deathSub || '', kind: game.deathText === 'BUSTED' ? 'busted' : 'wasted' } : game.big,
+    hurt: game.hurtFlash,
+    blips: game.blips || [],
+    police: game.wanted?.cops || [],
     debug: () => {
       const r = renderer.info.render, t = engine.timings, s = streamer.stats;
       return [

@@ -303,13 +303,21 @@ export class Vehicle {
 
   sync(dt, camPos) {
     this.y = damp(this.y, groundHeight(this.pos.x, this.pos.z), 14, dt);
+    // airborne after an explosion: simple ballistic hop with a tumble
+    if (this.vy || this.air > 0) {
+      this.vy -= 20 * dt;
+      this.air = Math.max(0, (this.air || 0) + this.vy * dt);
+      if (this.air === 0) { if (this.vy < -4) this.vy *= -0.25; else this.vy = 0; }
+      this.tumble = (this.tumble || 0) + dt * (this.air > 0 ? 1.6 : -3);
+      this.tumble = Math.max(0, Math.min(this.tumble, 0.35));
+    }
     const accel = (this.vf - this.prevVf) / Math.max(dt, 1e-4);
     this.prevVf = this.vf;
     this.pitch = damp(this.pitch, clamp(-accel * 0.0045, -0.05, 0.05), 6, dt);
     this.roll = damp(this.roll, clamp(this.yawRate * this.vf * 0.0035, -0.07, 0.07), 6, dt);
-    this.mesh.position.set(this.pos.x, this.y, this.pos.z);
+    this.mesh.position.set(this.pos.x, this.y + (this.air || 0), this.pos.z);
     this.mesh.rotation.set(0, this.heading, 0);
-    this.body.rotation.set(this.pitch, 0, this.roll);
+    this.body.rotation.set(this.pitch + (this.tumble || 0) * 0.6, 0, this.roll + (this.tumble || 0));
 
     this.spin += (this.vf * dt) / this.spec.wheelR;
     for (const w of this.wheels) w.rotation.x = this.spin;

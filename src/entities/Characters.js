@@ -165,6 +165,11 @@ export class CharacterLibrary {
       pose(m.scene, mMix, clipNamed(m.animations, 'TPose'), 0);
       const mYaw = facingYaw(byName(bonesOf(m.scene)));
 
+      // T-pose local rotations: used by aim IK to straighten an arm before pointing it
+      this.tpose = {
+        soldier: new Map(bonesOf(s.scene).map((b) => [b.name, b.quaternion.clone()])),
+        michelle: new Map(bonesOf(m.scene).map((b) => [b.name, b.quaternion.clone()])),
+      };
       this.templates.soldier = { scene: s.scene, yaw: sYaw };
       this.clips.soldier = { Idle: clipNamed(s.animations, 'Idle'), Walk: clipNamed(s.animations, 'Walk'), Run: clipNamed(s.animations, 'Run') };
       this.templates.michelle = { scene: m.scene, yaw: mYaw };
@@ -205,6 +210,11 @@ export class Character {
       if (tint) o.material = tinted(o.material, tint);
     });
     this.mixer = new THREE.AnimationMixer(this.model);
+    this.tpose = lib.tpose[kind];
+    this.bones = {};
+    for (const n of ['RightArm', 'RightForeArm', 'RightHand', 'LeftArm', 'LeftForeArm', 'LeftHand', 'Spine2', 'Head']) {
+      this.bones[n] = this.model.getObjectByName('mixamorig' + n);
+    }
     const c = lib.clips[kind];
     this.idle = this.mixer.clipAction(c.Idle);
     this.walk = this.mixer.clipAction(c.Walk);
