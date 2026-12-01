@@ -1,0 +1,9 @@
+.git
+.gitignore
+.DS_Store
+.dockerignore
+Dockerfile
+docker-compose.yml
+README.md
+serve.py
+start.command
