@@ -4,6 +4,13 @@ An original open-world action game and engine that runs in the browser (three.js
 procedural city with a realistic look, day/night and weather, traffic and crowds, drivable and stealable
 vehicles, guns and explosions, a wanted system with police, missions, money, pickups and a car radio.
 
+**Play the demo: <https://meridian.navid.tr>**
+
+[![Gameplay highlights: weaving through traffic at speed, a row of cars exploding in a chain, a police shootout and a night drive in the rain](docs/media/trailer.gif)](docs/media/trailer.mp4)
+
+**[▶ Watch the 60-second trailer with sound](docs/media/trailer.mp4)**. It's real gameplay, recorded
+from the engine with [the trailer recorder](tools/trailer).
+
 ![Driving through downtown at night](docs/screenshots/night-drive.jpg)
 
 <table>
@@ -83,6 +90,7 @@ src/physics/           collision, raycasting
 src/render/            post-processing, particles/decals
 src/ui/                HUD, menus
 src/audio/             synthesised SFX, radio
+tools/trailer/         trailer recorder: scripted capture on a virtual clock, captions, offline soundtrack
 ```
 
 ## Asset licensing (important)
