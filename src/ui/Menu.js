@@ -3,6 +3,8 @@
  * settings, controls and stats. Settings persist in localStorage.
  */
 const SKEY = 'meridian-settings-v1';
+const REPO_URL = 'https://github.com/mirzaaghazadeh/meridian-engine';
+const openRepo = () => window.open(REPO_URL, '_blank', 'noopener');
 export const DEFAULT_SETTINGS = { quality: 'high', sensitivity: 1, invertY: false, volume: 0.6 };
 
 export function loadSettings() {
@@ -57,6 +59,7 @@ export class Menu {
         } else this.button('Play', () => this.cb.onNew(), 'primary');
         this.button('Settings', () => this.show('settings'));
         this.button('Controls', () => this.show('controls'));
+        this.button('Source code ↗', openRepo);
         break;
       case 'pause':
         this.title.textContent = 'PAUSED';
@@ -65,6 +68,7 @@ export class Menu {
         this.button('Settings', () => this.show('settings'));
         this.button('Controls', () => this.show('controls'));
         this.button('Stats', () => this.show('stats'));
+        this.button('Source code ↗', openRepo);
         this.button('Quit to title', () => this.cb.onQuit());
         break;
       case 'controls': {
